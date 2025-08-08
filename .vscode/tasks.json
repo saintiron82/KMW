@@ -1,0 +1,95 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "type": "shell",
+            "label": "Build C++ (cl.exe)",
+            "command": "cmd",
+            "args": [
+                "/c",
+                "\"C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\" && cl.exe /EHsc /Zi /Fe:${workspaceFolder}\\build\\main.exe ${workspaceFolder}\\src\\main.cpp"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "options": {
+                "cwd": "${workspaceFolder}\\build"
+            },
+            "problemMatcher": ["$msCompile"],
+            "detail": "Microsoft C++ 컴파일러 (Build Tools 2022)",
+            "dependsOn": "Create build directory"
+        },
+        {
+            "type": "shell",
+            "label": "Build C++ (MinGW)",
+            "command": "powershell",
+            "args": [
+                "-Command",
+                "$env:PATH = 'C:\\msys64\\ucrt64\\bin;' + $env:PATH; g++ -std=c++11 -g ${workspaceFolder}/src/main.cpp -o ${workspaceFolder}/build/main.exe"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": ["$gcc"],
+            "detail": "MSYS2 MinGW-w64 컴파일러 (g++)",
+            "dependsOn": "Create build directory"
+        },
+        {
+            "type": "shell",
+            "label": "Create build directory",
+            "command": "powershell",
+            "args": [
+                "-Command",
+                "if (!(Test-Path '${workspaceFolder}/build')) { New-Item -ItemType Directory -Path '${workspaceFolder}/build' }"
+            ],
+            "group": "build",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            }
+        },
+        {
+            "type": "shell",
+            "label": "Run Program",
+            "command": "${workspaceFolder}/build/main.exe",
+            "group": "test",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "Build C++ (MinGW)"
+        },
+        {
+            "type": "shell",
+            "label": "Download Build Tools",
+            "command": "powershell",
+            "args": [
+                "-Command",
+                "Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vs_buildtools.exe' -OutFile '${workspaceFolder}\\vs_buildtools.exe'"
+            ],
+            "group": "build",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "detail": "Visual Studio Build Tools 2022 다운로드"
+        },
+        {
+            "type": "shell",
+            "label": "Install Build Tools",
+            "command": "powershell",
+            "args": [
+                "-Command",
+                "Start-Process -FilePath '${workspaceFolder}\\vs_buildtools.exe' -ArgumentList '--quiet', '--wait', '--add', 'Microsoft.VisualStudio.Workload.VCTools', '--includeRecommended' -Verb RunAs"
+            ],
+            "group": "build",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "detail": "Visual Studio Build Tools 2022 설치 (관리자 권한 필요)",
+            "dependsOn": "Download Build Tools"
+        }
+    ]
+}
