@@ -1,9 +1,11 @@
+#include <windows.h>
 #include <iostream>
 #include <string>
-#include <cmath> // For std::pow
-#include <limits> // For numeric_limits
+#include <cmath>
+#include <vector>
+#include <sstream>
 
-// --- Class Definitions ---
+// --- Class Definitions (from original code) ---
 class Player {
 public:
     long long gold;
@@ -25,9 +27,6 @@ public:
         if (gold >= cost) {
             gold -= cost;
             keyboardAttackPower++;
-            std::cout << "Keyboard upgraded to level " << keyboardAttackPower << "!" << std::endl;
-        } else {
-            std::cout << "Not enough gold! Need " << cost << " gold." << std::endl;
         }
     }
 
@@ -36,9 +35,6 @@ public:
         if (gold >= cost) {
             gold -= cost;
             mouseAttackPower++;
-            std::cout << "Mouse upgraded to level " << mouseAttackPower << "!" << std::endl;
-        } else {
-            std::cout << "Not enough gold! Need " << cost << " gold." << std::endl;
         }
     }
 };
@@ -78,113 +74,204 @@ public:
     }
 };
 
-// --- UI and Game Loop ---
 
-void displayState(const Player& player, const Monster& monster) {
-    // Clear console (simple way)
-    std::cout << "\033[2J\033[1;1H";
+// --- WinAPI Globals ---
+HINSTANCE hInst;
+HWND hWndMain;
+Player player;
+Monster monster;
 
-    std::cout << "--- Bongo Cat Slayer ---" << std::endl;
-    std::cout << std::endl;
+// --- Function Prototypes ---
+LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+void GameLoop();
 
-    // Monster Info
-    std::cout << "--- Monster (Level " << monster.level << ") ---" << std::endl;
-    std::cout << "HP: " << monster.currentHp << " / " << monster.maxHp << std::endl;
-    std::cout << std::endl;
+// --- WinMain ---
+int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {
+    hInst = hInstance;
 
-    // Player Info
-    std::cout << "--- Player ---" << std::endl;
-    std::cout << "Gold: " << player.gold << std::endl;
-    std::cout << "Keyboard Attack: " << player.keyboardAttackPower << " (Cost: " << player.getKeyboardUpgradeCost() << "g)" << std::endl;
-    std::cout << "Mouse Attack:    " << player.mouseAttackPower << " (Cost: " << player.getMouseUpgradeCost() << "g)" << std::endl;
-    std::cout << std::endl;
+    // 1. Register the window class.
+    const char CLASS_NAME[] = "BongoCatSlayerWindowClass";
 
-    // Actions
-    std::cout << "--- Actions ---" << std::endl;
-    std::cout << "[k] Keyboard Attack  [m] Mouse Attack  [u] Upgrade  [q] Quit" << std::endl;
-    std::cout << "Enter your action: ";
-}
+    WNDCLASS wc = { };
+    wc.lpfnWndProc = WindowProc;
+    wc.hInstance = hInstance;
+    wc.lpszClassName = CLASS_NAME;
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
 
-void handleUpgrade(Player& player) {
-    std::cout << "\033[2J\033[1;1H";
-    std::cout << "--- Upgrade Menu ---" << std::endl;
-    std::cout << "Your Gold: " << player.gold << std::endl << std::endl;
-    std::cout << "[k] Upgrade Keyboard (" << player.getKeyboardUpgradeCost() << "g)" << std::endl;
-    std::cout << "[m] Upgrade Mouse (" << player.getMouseUpgradeCost() << "g)" << std::endl;
-    std::cout << "[b] Back to main menu" << std::endl;
-    std::cout << "Enter your choice: ";
 
-    char choice;
-    std::cin >> choice;
-
-    switch(choice) {
-        case 'k':
-            player.upgradeKeyboard();
-            break;
-        case 'm':
-            player.upgradeMouse();
-            break;
-        case 'b':
-            return;
-        default:
-            std::cout << "Invalid choice." << std::endl;
+    if (!RegisterClass(&wc)) {
+        MessageBox(NULL, "Window Registration Failed!", "Error", MB_ICONEXCLAMATION | MB_OK);
+        return 0;
     }
 
-    // Pause to show result
-    std::cout << "Press enter to continue...";
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-    std::cin.get();
-}
+    // 2. Create the window.
+    hWndMain = CreateWindowEx(
+        0,                              // Optional window styles.
+        CLASS_NAME,                     // Window class
+        "Bongo Cat Slayer",             // Window text
+        WS_OVERLAPPEDWINDOW,            // Window style
 
-int main() {
-    Player player;
-    Monster monster;
-    char input;
-    std::cout << "start Game...";
+        // Size and position
+        CW_USEDEFAULT, CW_USEDEFAULT, 800, 600,
+
+        NULL,       // Parent window
+        NULL,       // Menu
+        hInstance,  // Instance handle
+        NULL        // Additional application data
+    );
+
+    if (hWndMain == NULL) {
+        MessageBox(NULL, "Window Creation Failed!", "Error", MB_ICONEXCLAMATION | MB_OK);
+        return 0;
+    }
+
+    ShowWindow(hWndMain, nCmdShow);
+    UpdateWindow(hWndMain);
+
+
+    // --- Main Loop ---
+    // This replaces the simple console loop.
+    // It's a combination of a message loop and a game loop.
+    MSG msg = { };
     while (true) {
-        displayState(player, monster);
-        std::cin >> input;
-
-        if (std::cin.fail()) {
-            std::cin.clear();
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-            continue;
-        }
-
-        switch (input) {
-            case 'k':
-                monster.takeDamage(player.keyboardAttackPower);
-                std::cout << "You dealt " << player.keyboardAttackPower << " keyboard damage!" << std::endl;
+        // Process all messages in the queue.
+        if (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
                 break;
-            case 'm':
-                monster.takeDamage(player.mouseAttackPower);
-                std::cout << "You dealt " << player.mouseAttackPower << " mouse damage!" << std::endl;
-                break;
-            case 'u':
-                handleUpgrade(player);
-                continue; // Skip the monster check part for this loop
-            case 'q':
-                std::cout << "Thanks for playing!" << std::endl;
-                return 0;
-            default:
-                std::cout << "Invalid command!" << std::endl;
-                break;
+            }
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
+        } else {
+            // No messages waiting, so we can run our game logic.
+            GameLoop();
+            Sleep(16); // ~60 FPS, and prevents 100% CPU usage
         }
-
-        if (monster.isDefeated()) {
-            long long goldReward = monster.getGoldReward();
-            std::cout << "You defeated the level " << monster.level << " monster! You earned " << goldReward << " gold." << std::endl;
-            player.gold += goldReward;
-            monster.levelUp();
-            std::cout << "A new, stronger level " << monster.level << " monster appears!" << std::endl;
-        }
-
-        // Pause to show result
-        std::cout << "Press enter to continue...";
-        // std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // This can be tricky
-        std::cin.get(); // Wait for newline from previous input
-        std::cin.get(); // Wait for user to press enter
     }
 
-    return 0;
+
+    return (int)msg.wParam;
+}
+
+// --- Window Procedure ---
+LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    switch (uMsg) {
+        case WM_DESTROY:
+            PostQuitMessage(0);
+            return 0;
+
+        case WM_PAINT:
+            {
+                PAINTSTRUCT ps;
+                HDC hdc = BeginPaint(hwnd, &ps);
+
+                // --- Start Drawing ---
+                // We'll use std::stringstream for easy string formatting.
+                std::stringstream ss;
+
+                // Set text color
+                SetTextColor(hdc, RGB(0, 0, 0));
+                SetBkMode(hdc, TRANSPARENT);
+
+                // Display Monster Info
+                ss << "--- Monster (Level " << monster.level << ") ---";
+                TextOut(hdc, 10, 10, ss.str().c_str(), ss.str().length());
+                ss.str(""); // Clear the stream
+
+                ss << "HP: " << monster.currentHp << " / " << monster.maxHp;
+                TextOut(hdc, 10, 30, ss.str().c_str(), ss.str().length());
+                ss.str("");
+
+                // Display Player Info
+                ss << "--- Player ---";
+                TextOut(hdc, 10, 70, ss.str().c_str(), ss.str().length());
+                ss.str("");
+
+                ss << "Gold: " << player.gold;
+                TextOut(hdc, 10, 90, ss.str().c_str(), ss.str().length());
+                ss.str("");
+
+                ss << "Keyboard Attack: " << player.keyboardAttackPower << " (Cost: " << player.getKeyboardUpgradeCost() << "g)";
+                TextOut(hdc, 10, 110, ss.str().c_str(), ss.str().length());
+                ss.str("");
+
+                ss << "Mouse Attack: " << player.mouseAttackPower << " (Cost: " << player.getMouseUpgradeCost() << "g)";
+                TextOut(hdc, 10, 130, ss.str().c_str(), ss.str().length());
+                ss.str("");
+
+                // Display Actions
+                TextOut(hdc, 10, 170, "--- Actions ---", 15);
+                TextOut(hdc, 10, 190, "[K] Keyboard Attack", 19);
+                TextOut(hdc, 10, 210, "[M] Mouse Attack", 16);
+                TextOut(hdc, 10, 230, "[U] Upgrade", 11);
+                TextOut(hdc, 10, 250, "[Q] Quit", 8);
+
+
+                // --- End Drawing ---
+                EndPaint(hwnd, &ps);
+            }
+            return 0;
+    }
+    return DefWindowProc(hwnd, uMsg, wParam, lParam);
+}
+
+// --- Game Loop ---
+void HandleInput();
+
+void GameLoop() {
+    HandleInput();
+
+    // Check for monster defeat
+    if (monster.isDefeated()) {
+        long long goldReward = monster.getGoldReward();
+        player.gold += goldReward;
+        monster.levelUp();
+        // Optional: Add a message to the UI later
+    }
+
+    // Trigger a redraw to keep the display updated with the latest game state.
+    InvalidateRect(hWndMain, NULL, TRUE);
+}
+
+void HandleInput() {
+    // Use static variables to track the previous state of keys.
+    // This ensures we only process a key press once.
+    static bool k_was_pressed = false;
+    static bool m_was_pressed = false;
+    static bool u_was_pressed = false;
+    static bool q_was_pressed = false;
+
+    // GetAsyncKeyState returns a short, with the high-order bit set if the key is down.
+    bool k_is_down = (GetAsyncKeyState('K') & 0x8000);
+    bool m_is_down = (GetAsyncKeyState('M') & 0x8000);
+    bool u_is_down = (GetAsyncKeyState('U') & 0x8000);
+    bool q_is_down = (GetAsyncKeyState('Q') & 0x8000);
+
+    // Keyboard Attack
+    if (k_is_down && !k_was_pressed) {
+        monster.takeDamage(player.keyboardAttackPower);
+    }
+
+    // Mouse Attack
+    if (m_is_down && !m_was_pressed) {
+        monster.takeDamage(player.mouseAttackPower);
+    }
+
+    // Upgrade (for simplicity, this version upgrades both)
+    // A proper menu would be a next step.
+    if (u_is_down && !u_was_pressed) {
+        player.upgradeKeyboard();
+        player.upgradeMouse();
+    }
+
+    // Quit
+    if (q_is_down && !q_was_pressed) {
+        PostMessage(hWndMain, WM_QUIT, 0, 0);
+    }
+
+    // Update previous state for the next frame.
+    k_was_pressed = k_is_down;
+    m_was_pressed = m_is_down;
+    u_was_pressed = u_is_down;
+    q_was_pressed = q_is_down;
 }
